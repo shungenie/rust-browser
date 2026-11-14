@@ -2,6 +2,7 @@ use alloc::rc::Rc;
 use crate::renderer::js::token::JsLexer;
 use core::iter::Peekable;
 use alloc::vec::Vec;
+use alloc::string::String;
 use crate::renderer::js::token::Token;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,6 +23,13 @@ pub enum Node{
         property: Option<Rc<Node>>,
     },
     NumericLiteral(u64),
+    VariableDeclaration { declarations: Vec<Option<Rc<Node>>>},
+    VariableDeclarator {
+        id: Option<Rc<Node>>,
+        init: Option<Rc<Node>>,
+    },
+    Identifier(String),
+    StringLiteral(String),
 }
 
 impl Node {
@@ -62,6 +70,25 @@ impl Node {
     pub fn new_numeric_literal(value: u64) -> Option<Rc<Self>> {
         Some(Rc::new(Node::NumericLiteral(value)))
     }
+
+    pub fn new_variable_declarator(
+        id: Option<Rc<Self>>,
+        init: Option<Rc<Self>>,
+    ) -> Option<Rc<Self>> {
+        Some(Rc::new(Node::VariableDeclarator { id, init}))
+    }
+
+    pub fn new_variable_declaration(declarations: Vec<Option<Rc<Self>>>) -> Option<Rc<Self>> {
+        Some(Rc::new(Node::VariableDeclaration { declarations: declarations }))
+    }
+
+    pub fn new_identifier(name: String) -> Option<Rc<Self>> {
+        Some(Rc::new(Node::Identifier(name)))
+    }
+
+    pub fn new_string_literal(value: String) -> Option<Rc<Self>> {
+        Some(Rc::new(Node::StringLiteral(value)))
+    }
 }
 
 pub struct JsParser {
@@ -101,12 +128,31 @@ impl JsParser {
     }
 
     fn statement(&mut self) -> Option<Rc<Node>> {
-        let node = Node::new_expression_statement(self.assignment_expression());
+        let t = match self.t.peek() {
+            Some(t) => t,
+            None => return None,
+        };
+        
+        let node = match t {
+            Token::Keyword(keyword) => {
+                if keyword == "var" {
+                    // "var"の予約語を消費する
+                    assert!(self.t.next().is_some());
 
-        if let Some(Token::Punctuator(c)) = self.t.peek() {
-            // ';'を消費する
-            if c == &';' {
-                assert!(self.t.next().is_some());
+                    self.variable_declaration()
+                } else {
+                    None
+                }
+            }
+            _ => Node::new_expression_statement(self.assignment_expression()),
+        };
+
+        if let Some(t) = self.t.peek() {
+            if let Token::Punctuator(c) = t {
+                // ';'を消費する
+                if c == &';' {
+                    assert!(self.t.next().is_some());
+                }
             }
         }
 
