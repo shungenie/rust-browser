@@ -4,14 +4,19 @@ use alloc::rc::Rc;
 use core::borrow::Borrow;
 use core::ops::Add;
 use core::ops::Sub;
+use core::cell::RefCell;
 use crate::alloc::string::ToString;
 
 #[derive(Debug, Clone)]
-pub struct JsRuntime{}
+pub struct JsRuntime{
+    env: Rc<RefCell<Environment>>,
+}
 
 impl JsRuntime {
     pub fn new() -> Self {
-        Self {}
+        Self {
+            env: Rc::new(RefCell::new(Environment::new(None))),
+        }
     }
 
     pub fn execute(&mut self, program: &Program) {
