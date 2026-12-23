@@ -1,11 +1,43 @@
 use crate::renderer::js::ast::Program;
 use crate::renderer::js::ast::Node;
 use alloc::rc::Rc;
+use alloc::vec::Vec;
+use alloc::string::String;
 use core::borrow::Borrow;
 use core::ops::Add;
 use core::ops::Sub;
 use core::cell::RefCell;
 use crate::alloc::string::ToString;
+
+type VariableMap = Vec<String, Option<RuntimeValue>>;
+
+#[derive(Debug, Clone)]
+pub struct Environment {
+    variables: VariableMap,
+    outer: Option<Rc<RefCell<Environment>>>,
+}
+
+impl Environment {
+    fn new(outer: Option<Rc<RefCell<Environment>>>) -> Self {
+        Self {
+            variables: VariableMap::new(),
+            outer,
+        }
+    }
+
+    pub fn get_variable(&self, name: String) -> Option<RuntimeValue> {
+        for variable in &self.variables {
+            if variable.0 == name {
+                return variable.1.clone();
+            }
+        }
+        if let Some(env) = &self.outer {
+            env.borrow_mut().get_variable(name)
+        } else {
+            None
+        }
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct JsRuntime{
