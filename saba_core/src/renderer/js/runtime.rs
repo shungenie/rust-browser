@@ -1,5 +1,6 @@
 use crate::renderer::js::ast::Program;
 use crate::renderer::js::ast::Node;
+use alloc::format;
 use alloc::rc::Rc;
 use alloc::vec::Vec;
 use alloc::string::String;
@@ -7,6 +8,8 @@ use core::borrow::Borrow;
 use core::ops::Add;
 use core::ops::Sub;
 use core::cell::RefCell;
+use core::fmt::Display;
+use core::fmt::Formatter;
 use crate::alloc::string::ToString;
 
 type VariableMap = Vec<String, Option<RuntimeValue>>;
@@ -171,8 +174,11 @@ impl Add<RuntimeValue> for RuntimeValue {
     type Output = RuntimeValue;
 
     fn add(self, rhs: RuntimeValue) -> RuntimeValue {
-        let (RuntimeValue::Number(left_num), RuntimeValue::Number(right_num)) = (&self, &rhs);
-        return RuntimeValue::Number(left_num + right_num)
+        if let (RuntimeValue::Number(left_num), RuntimeValue::Number(right_num)) = (&self, &rhs) {
+            return RuntimeValue::Number(left_num + right_num)
+        }
+        
+        RuntimeValue::StringLiteral(self.to_string() + &rhs.to_string())
     }
 }
 
@@ -180,8 +186,22 @@ impl Sub<RuntimeValue> for RuntimeValue {
     type Output = RuntimeValue;
 
     fn sub(self, rhs: RuntimeValue) -> RuntimeValue {
-        let (RuntimeValue::Number(left_num), RuntimeValue::Number(right_num)) = (&self, &rhs);
-        return RuntimeValue::Number(left_num - right_num);
+        if let (RuntimeValue::Number(left_num), RuntimeValue::Number(right_num)) = (&self, &rhs) {
+            return RuntimeValue::Number(left_num - right_num);
+        }
+
+        // NaN: Not a Number
+        RuntimeValue::Number(u64::MIN)
+    }
+}
+
+impl Display for RuntimeValue {
+    fn fmt(&self, f: &mut Formatter) -> core::fmt::Result {
+        let s = match self {
+            RuntimeValue::Number(value) => format!("{}", value),
+            RuntimeValue::StringLiteral(value) => value.to_string(),
+        };
+        write!(f, "{}", s)
     }
 }
 
